@@ -1,14 +1,5 @@
 import * as z4 from "zod/v4/core"
-import {
-  VersionedEntity as CoreVersionedEntity,
-  createVersionedEntity as createCoreVersionedEntity,
-  type AllSchemasOfEntity as CoreAllSchemasOfEntity,
-  type InferredEntity as CoreInferredEntity,
-  type InferredEntityUpToVersion as CoreInferredEntityUpToVersion,
-  type KnownEntityVersion as CoreKnownEntityVersion,
-  type ParseResult as CoreParseResult,
-  type SchemaOf as CoreSchemaOf,
-} from "./core.js"
+import * as core from "./core.js"
 import type { VersionsUpTo } from "./types.js"
 
 export type { VersionsUpTo }
@@ -64,26 +55,26 @@ export const defineVersion = <NewScheme extends z4.$ZodType, OldScheme>(
 /**
  * Extracts the final type from a version definition
  */
-export type SchemaOf<T extends Version<any, any>> = CoreSchemaOf<T>
+export type SchemaOf<T extends Version<any, any>> = core.SchemaOf<T>
 
 /**
  * The definition of a result derived from parsing a Verzod entity.
  */
-export type ParseResult<T> = CoreParseResult<T, z4.$ZodError>
+export type ParseResult<T> = core.ParseResult<T, z4.$ZodError>
 
 export type VersionedEntity<
   LatestVer extends number,
   M extends Record<LatestVer, Version<any, any>> & Record<number, Version<any, any>>
-> = CoreVersionedEntity<LatestVer, M, z4.$ZodError>
+> = core.VersionedEntity<LatestVer, M, z4.$ZodError>
 
-export const VersionedEntity = CoreVersionedEntity
+export const VersionedEntity = core.VersionedEntity
 
 /**
  * Provides the effective type of the given Verzod Entity.
  * This will resolve to the type of the latest version of the entity.
  */
 export type InferredEntity<Entity extends VersionedEntity<any, any>> =
-  CoreInferredEntity<Entity>
+  core.InferredEntity<Entity>
 
 /**
  * Infers the TypeScript type of an entity at a specific version.
@@ -104,13 +95,13 @@ export type InferredEntity<Entity extends VersionedEntity<any, any>> =
 export type InferredEntityUpToVersion<
   Entity extends VersionedEntity<any, any>,
   Version extends KnownEntityVersion<Entity>
-> = CoreInferredEntityUpToVersion<Entity, Version>
+> = core.InferredEntityUpToVersion<Entity, Version>
 
 /**
  * Provides a union type of all the versions of an entity.
  */
 export type AllSchemasOfEntity<Entity extends VersionedEntity<any, any>> =
-  CoreAllSchemasOfEntity<Entity>
+  core.AllSchemasOfEntity<Entity>
 
 /**
  * Extracts all valid version numbers from a VersionedEntity.
@@ -130,7 +121,7 @@ export type AllSchemasOfEntity<Entity extends VersionedEntity<any, any>> =
  * ```
  */
 export type KnownEntityVersion<Entity extends VersionedEntity<any, any>> =
-  CoreKnownEntityVersion<Entity>
+  core.KnownEntityVersion<Entity>
 
 /**
  * Creates a Verzod Versioned entity
@@ -145,7 +136,7 @@ export function createVersionedEntity<
   latestVersion: LatestVer
   getVersion: (data: unknown) => number | null
 }): VersionedEntity<LatestVer, VersionMap> {
-  return createCoreVersionedEntity<LatestVer, VersionMap, z4.$ZodError>(
+  return core.createVersionedEntity<LatestVer, VersionMap, z4.$ZodError>(
     def,
     (schema, data) => z4.safeParse(schema, data)
   )
