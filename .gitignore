@@ -2,3 +2,10 @@ dist
 node_modules
 
 .direnv
+
+.temp
+AGENTS.md
+CLAUDE.md
+.commandcode
+.claude
+.agents

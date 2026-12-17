@@ -15,10 +15,19 @@ A simple versioning and migration library based on Zod schemas.
   $ npm install verzod
   ```
 
+### Zod v3 and Zod v4 support
+Verzod exposes separate entrypoints for Zod v3 and Zod v4. Install the Zod version your project uses:
+
+- **Zod v3:** import from `verzod/zod-v3` and use schemas from `zod/v3`.
+- **Zod v4:** import from `verzod/zod-v4` and use schemas from `zod` (or `zod/mini`).
+- The root `verzod` entrypoint still points to the Zod v3 implementation, but is deprecated (it prints a warning outside of production) and will move to Zod v4 in a future major version.
+
+The examples below use Zod v4. On Zod v3, replace `"verzod/zod-v4"` with `"verzod/zod-v3"` and import `z` from `"zod/v3"`.
+
 ## Usage
 - Create a versioned *entity* that you want to use
   ```ts
-  import { createVersionedEntity, InferredEntity } from "verzod"
+  import { createVersionedEntity, InferredEntity } from "verzod/zod-v4"
   import { z } from "zod"
 
   const Environment_V1 = z.object({
@@ -86,7 +95,7 @@ A simple versioning and migration library based on Zod schemas.
 
 - You can use the various library functionality demoed below.
   ```ts
-  import { InferredEntity } from "verzod"
+  import { InferredEntity } from "verzod/zod-v4"
   
   // Get the type of the entity (will resolve to the type of the latest version schema)
   type Environment = InferredEntity<typeof Environment>
@@ -133,7 +142,7 @@ A simple versioning and migration library based on Zod schemas.
 You can refer to entities from a Zod schema using the `entityReference` method. This method takes in the entity you want to refer to and gives a custom Zod schema implementation. This schema implementation will validate the data against the entity's schema across the different versions and return the data (after migrations to the latest version if needed) if it is valid. Since, this is applicable to Zod schemas directly, this is also useful if you have a Verzod Versioned Entity, and you want to refer to other entities from it.
   
   ```ts
-  import { entityReference } from "verzod"
+  import { entityReference } from "verzod/zod-v4"
 
   const SyncedEnvironment = z.object({
     id: z.string(),
@@ -171,7 +180,7 @@ Version-bounded functions ensure that entities are only migrated up to a specifi
 #### Example: Recursive Tree Structure
 
 ```ts
-import { createVersionedEntity, defineVersion, entityRefUptoVersion } from "verzod"
+import { createVersionedEntity, defineVersion, entityRefUptoVersion } from "verzod/zod-v4"
 import { z } from "zod"
 
 // Define a tree structure that references itself
@@ -274,7 +283,7 @@ const TreeContainer = z.object({
 The version-bounded functions maintain full type safety:
 
 ```ts
-import { InferredEntityUpToVersion, KnownEntityVersion } from "verzod"
+import { InferredEntityUpToVersion, KnownEntityVersion } from "verzod/zod-v4"
 
 // Get the type at a specific version
 type TreeV2 = InferredEntityUpToVersion<typeof TreeNode, 2>

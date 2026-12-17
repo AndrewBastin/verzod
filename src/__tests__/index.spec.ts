@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { createVersionedEntity, defineVersion, entityRefUptoVersion } from "../index.js"
-import { z } from "zod"
+import { createVersionedEntity, defineVersion, entityRefUptoVersion } from "../zod-v3.js"
+import { z } from "zod/v3"
 
 const v1_schema = z.object({
     name: z.string(),
@@ -160,7 +160,7 @@ describe("createVersionedEntity", () => {
               v: z.literal(2),
               a: z.literal("b")
             }),
-            up(old: unknown) { 
+            up(old: unknown): { v: 2; a: "b" } { 
               return {
                 v: 2,
                 a: "b"
@@ -173,7 +173,7 @@ describe("createVersionedEntity", () => {
               v: z.literal(3),
               a: z.literal("b")
             }),
-            up(old: unknown) { 
+            up(old: unknown): { v: 3; a: "b" } { 
               return {
                 v: 3,
                 a: "b"
@@ -338,7 +338,7 @@ describe("createVersionedEntity", () => {
               v: z.literal(3),
               a: z.literal("b")
             }),
-            up(old: unknown) { 
+            up(old: unknown): { v: 3; a: "b" } { 
               return {
                 v: 3,
                 a: "b"
@@ -791,7 +791,7 @@ describe("createVersionedEntity", () => {
               value: z.number(),
               doubled: z.boolean()
             }),
-            up(old: { v: 1, value: number }) {
+            up(old: { v: 1, value: number }): { v: 2; value: number; doubled: boolean } {
               return {
                 v: 2,
                 value: old.value * 2,
@@ -807,7 +807,7 @@ describe("createVersionedEntity", () => {
               doubled: z.boolean(),
               tripled: z.boolean()
             }),
-            up(old: { v: 2, value: number, doubled: boolean }) {
+            up(old: { v: 2, value: number, doubled: boolean }): { v: 3; value: number; doubled: boolean; tripled: boolean } {
               return {
                 v: 3,
                 value: old.value * 1.5, // 3x original
@@ -945,7 +945,7 @@ describe("createVersionedEntity", () => {
       }
 
       // Create the entity with proper version bounds
-      const TreeEntity = createVersionedEntity({
+      const TreeEntity: any = createVersionedEntity({
         latestVersion: 3,
         versionMap: {
           1: defineVersion({
@@ -1067,7 +1067,7 @@ describe("createVersionedEntity", () => {
       let rootChildVersions: number[] = []
       let wasRootCaptured = false
 
-      const TreeEntity = createVersionedEntity({
+      const TreeEntity: any = createVersionedEntity({
         latestVersion: 2,
         versionMap: {
           1: defineVersion({
@@ -1085,7 +1085,7 @@ describe("createVersionedEntity", () => {
               name: z.string(),
               children: z.array(z.lazy(() => entityRefUptoVersion(TreeEntity, 2)))
             }),
-            up(old: any) {
+            up(old: any): { v: 2; name: string; children: any[] } {
               // Capture what versions the migration function sees for the root node only
               if (old.name === "root" && !wasRootCaptured) {
                 rootChildVersions = old.children?.map((c: any) => c.v) || []
@@ -1152,7 +1152,7 @@ describe("createVersionedEntity", () => {
               v: z.literal(2),
               name: z.string()
             }),
-            up(old: any) {
+            up(old: any): { v: 2; name: string } {
               return {
                 v: 2,
                 name: old.name + "_child_v2"
@@ -1184,7 +1184,7 @@ describe("createVersionedEntity", () => {
               name: z.string(),
               child: entityRefUptoVersion(ChildEntity, 2)
             }),
-            up(old: any) {
+            up(old: any): { v: 2; name: string; child: any } {
               // Capture child version when parent migrates
               childMigrationVersion = old.child?.v ?? null
               return {
