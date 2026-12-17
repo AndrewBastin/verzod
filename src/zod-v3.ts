@@ -62,10 +62,16 @@ export type SchemaOf<T extends Version<any, any>> = core.SchemaOf<T>
  */
 export type ParseResult<T> = core.ParseResult<T, z3.ZodError>
 
+type VersionMapSchema<M extends Record<number, Version<any, any>>> =
+  M[keyof M & number]["schema"]
+
+type VersionMapOutput<M extends Record<number, Version<any, any>>> =
+  z3.infer<VersionMapSchema<M>>
+
 export type VersionedEntity<
   LatestVer extends number,
   M extends Record<LatestVer, Version<any, any>> & Record<number, Version<any, any>>
-> = core.VersionedEntity<LatestVer, M, z3.ZodError>
+> = core.VersionedEntity<LatestVer, M, VersionMapSchema<M>, VersionMapOutput<M>, z3.ZodError>
 
 export const VersionedEntity = core.VersionedEntity
 
@@ -136,9 +142,15 @@ export function createVersionedEntity<
   latestVersion: LatestVer
   getVersion: (data: unknown) => number | null
 }): VersionedEntity<LatestVer, VersionMap> {
-  return core.createVersionedEntity<LatestVer, VersionMap, z3.ZodError>(
+  return core.createVersionedEntity<
+    LatestVer,
+    VersionMap,
+    VersionMapSchema<VersionMap>,
+    VersionMapOutput<VersionMap>,
+    z3.ZodError
+  >(
     def,
-    (schema, data) => (schema as z3.ZodTypeAny).safeParse(data)
+    (schema, data) => schema.safeParse(data)
   )
 }
 

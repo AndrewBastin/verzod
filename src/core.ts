@@ -9,10 +9,10 @@ export type SchemaSafeParseResult<Output, Error> =
   | { success: true; data: Output }
   | { success: false; error: Error }
 
-export type SchemaSafeParse<Error> = (
-  schema: any,
+export type SchemaParser<Schema, Output, Error> = (
+  schema: Schema,
   data: unknown
-) => SchemaSafeParseResult<any, Error>
+) => SchemaSafeParseResult<Output, Error>
 
 /**
  * Defines a version of a Verzod entity schema and how to upgrade from the previous version.
@@ -50,17 +50,19 @@ export type VersionDef<NewSchema, OldScheme, Output> = {
     }
 )
 
+export type AnyVersion<SchemaBase = unknown> = VersionDef<SchemaBase, never, unknown>
+
 /**
  * Extracts the final type from a version definition
  */
-export type SchemaOf<T extends VersionDef<any, any, any>> = T extends VersionDef<infer S, any, any>
+export type SchemaOf<T extends AnyVersion> = T extends { schema: infer S }
   ? SchemaOutput<S>
   : never
 
 /**
  * The definition of a result derived from parsing a Verzod entity.
  */
-export type ParseResult<T, Error = unknown> =
+export type ParseResult<T, Error = unknown, VersionDefType extends AnyVersion = AnyVersion> =
   | { type: "ok"; value: T }
   | {
       type: "err"
@@ -95,7 +97,7 @@ export type ParseResult<T, Error = unknown> =
              * The definition of the version of the data
              * corresponding to the determined version
              */
-            versionDef: VersionDef<any, any, any>
+            versionDef: VersionDefType
 
             /**
              * The validation error returned by the schema validation.
@@ -138,7 +140,9 @@ export type ParseResult<T, Error = unknown> =
 
 export class VersionedEntity<
   LatestVer extends number,
-  M extends Record<LatestVer, VersionDef<any, any, any>> & Record<number, VersionDef<any, any, any>>,
+  M extends Record<LatestVer, AnyVersion<SchemaBase>> & Record<number, AnyVersion<SchemaBase>>,
+  SchemaBase,
+  Output,
   Error = unknown
 > {
   /**
@@ -149,8 +153,13 @@ export class VersionedEntity<
     private versionMap: M,
     private latestVersion: LatestVer,
     private getVersion: (data: unknown) => number | null,
-    private safeParseSchema: SchemaSafeParse<Error>
+    private safeParseSchema: SchemaParser<SchemaBase, Output, Error>
   ) {}
+
+  private getVersionDef(ver: number): M[keyof M & number] | undefined {
+    if (!(ver in this.versionMap)) return undefined
+    return this.versionMap[ver as keyof M & number]
+  }
 
   /**
    * Returns whether the given data is a valid entity of any version of the entity.
@@ -162,7 +171,7 @@ export class VersionedEntity<
 
     if (ver === null) return false
 
-    const verDef = this.versionMap[ver]
+    const verDef = this.getVersionDef(ver)
 
     if (!verDef) return false
 
@@ -181,7 +190,7 @@ export class VersionedEntity<
 
     if (ver !== this.latestVersion) return false
 
-    const verDef = this.versionMap[ver]
+    const verDef = this.getVersionDef(ver)
 
     if (!verDef) return false
 
@@ -221,7 +230,7 @@ export class VersionedEntity<
     // If the version is above the upToVersion given, we consider it not matching and return false
     if (ver > upToVersion) return false
 
-    const verDef = this.versionMap[ver]
+    const verDef = this.getVersionDef(ver)
 
     if (!verDef) return false
 
@@ -233,14 +242,14 @@ export class VersionedEntity<
    * @param data The data to parse
    * @returns The result from parsing data, if successful, older versions are migrated to the latest version
    */
-  public safeParse(data: unknown): ParseResult<SchemaOf<M[LatestVer]>, Error> {
+  public safeParse(data: unknown): ParseResult<SchemaOf<M[LatestVer]>, Error, M[keyof M & number]> {
     const ver = this.getVersion(data)
 
     if (ver === null) {
       return { type: "err", error: { type: "VER_CHECK_FAIL" } }
     }
 
-    const verDef = this.versionMap[ver]
+    const verDef = this.getVersionDef(ver)
 
     if (!verDef) {
       return { type: "err", error: { type: "INVALID_VER" } }
@@ -260,10 +269,10 @@ export class VersionedEntity<
       }
     }
 
-    let finalData = pass.data
+    let finalData: Output = pass.data
 
     for (let up = ver + 1; up <= this.latestVersion; up++) {
-      const upDef = this.versionMap[up]
+      const upDef = this.getVersionDef(up)
 
       if (!upDef) {
         return {
@@ -279,7 +288,7 @@ export class VersionedEntity<
         }
       }
 
-      const nextData = upDef.up(finalData)
+      const nextData = upDef.up(finalData as never)
 
       const nextDataParseResult = this.safeParseSchema(upDef.schema, nextData)
 
@@ -298,7 +307,7 @@ export class VersionedEntity<
       finalData = nextDataParseResult.data
     }
 
-    return { type: "ok", value: finalData }
+    return { type: "ok", value: finalData as SchemaOf<M[LatestVer]> }
   }
 
   /**
@@ -338,7 +347,7 @@ export class VersionedEntity<
    */
   public safeParseUpToVersion<
     Ver extends keyof M & number
-  >(data: unknown, version: Ver): ParseResult<SchemaOf<M[Ver]>, Error> {
+  >(data: unknown, version: Ver): ParseResult<SchemaOf<M[Ver]>, Error, M[keyof M & number]> {
     const ver = this.getVersion(data)
 
     if (ver === null) {
@@ -350,7 +359,7 @@ export class VersionedEntity<
       return { type: "err", error: { type: "INVALID_VER" } }
     }
 
-    const verDef = this.versionMap[ver]
+    const verDef = this.getVersionDef(ver)
 
     if (!verDef) {
       return { type: "err", error: { type: "INVALID_VER" } }
@@ -370,10 +379,10 @@ export class VersionedEntity<
       }
     }
 
-    let finalData = pass.data
+    let finalData: Output = pass.data
 
     for (let up = ver + 1; up <= version; up++) {
-      const upDef = this.versionMap[up]
+      const upDef = this.getVersionDef(up)
 
       if (!upDef) {
         return {
@@ -389,22 +398,28 @@ export class VersionedEntity<
         }
       }
 
-      finalData = upDef.up(finalData)
+      finalData = upDef.up(finalData as never) as Output
     }
 
-    return { type: "ok", value: finalData }
+    return { type: "ok", value: finalData as SchemaOf<M[Ver]> }
   }
 }
 
-export function createVersionedEntity<LatestVer extends number, VersionMap extends Record<LatestVer, VersionDef<any, any, any>> & Record<number, VersionDef<any, any, any>>, Error>(
+export function createVersionedEntity<
+  LatestVer extends number,
+  VersionMap extends Record<LatestVer, AnyVersion<SchemaBase>> & Record<number, AnyVersion<SchemaBase>>,
+  SchemaBase,
+  Output,
+  Error
+>(
   def: {
     versionMap: VersionMap
     latestVersion: LatestVer
     getVersion: (data: unknown) => number | null
   },
-  safeParseSchema: SchemaSafeParse<Error>
+  safeParseSchema: SchemaParser<SchemaBase, Output, Error>
 ) {
-  return new VersionedEntity<LatestVer, VersionMap, Error>(
+  return new VersionedEntity<LatestVer, VersionMap, SchemaBase, Output, Error>(
     def.versionMap,
     def.latestVersion,
     def.getVersion,
@@ -412,12 +427,14 @@ export function createVersionedEntity<LatestVer extends number, VersionMap exten
   )
 }
 
+type AnyEntity = VersionedEntity<any, any, any, any, any>
+
 /**
  * Provides the effective type of the given Verzod Entity.
  * This will resolve to the type of the latest version of the entity.
  */
-export type InferredEntity<Entity extends VersionedEntity<any, any, any>> =
-  Entity extends VersionedEntity<infer LatestVer, infer VersionMap, any>
+export type InferredEntity<Entity extends AnyEntity> =
+  Entity extends VersionedEntity<infer LatestVer, infer VersionMap, any, any, any>
     ? SchemaOf<VersionMap[LatestVer]>
     : never
 
@@ -438,18 +455,18 @@ export type InferredEntity<Entity extends VersionedEntity<any, any, any>> =
  * ```
  */
 export type InferredEntityUpToVersion<
-  Entity extends VersionedEntity<any, any, any>,
+  Entity extends AnyEntity,
   Version extends KnownEntityVersion<Entity>
 > =
-  Entity extends VersionedEntity<any, infer VersionMap, any>
+  Entity extends VersionedEntity<infer _LatestVer, infer VersionMap, any, any, any>
     ? SchemaOf<VersionMap[Version]>
     : never
 
 /**
  * Provides a union type of all the versions of an entity.
  */
-export type AllSchemasOfEntity<Entity extends VersionedEntity<any, any, any>> =
-  Entity extends VersionedEntity<any, infer VersionMap, any>
+export type AllSchemasOfEntity<Entity extends AnyEntity> =
+  Entity extends VersionedEntity<infer _LatestVer, infer VersionMap, any, any, any>
     ? SchemaOf<VersionMap[keyof VersionMap]>
     : never
 
@@ -470,7 +487,7 @@ export type AllSchemasOfEntity<Entity extends VersionedEntity<any, any, any>> =
  * type UserVersions = KnownEntityVersion<typeof UserEntity> // 1 | 2 | 3
  * ```
  */
-export type KnownEntityVersion<Entity extends VersionedEntity<any, any, any>> =
-  Entity extends VersionedEntity<any, infer VersionMap, any>
+export type KnownEntityVersion<Entity extends AnyEntity> =
+  Entity extends VersionedEntity<infer _LatestVer, infer VersionMap, any, any, any>
     ? keyof VersionMap
     : never
