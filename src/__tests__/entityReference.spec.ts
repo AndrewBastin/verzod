@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
+import { z } from "zod/v3";
 import {
   createVersionedEntity,
   defineVersion,
   entityReference,
-} from "../index.js";
+} from "../zod-v3.js";
 
 const v1_schema = z.object({
   name: z.string(),
